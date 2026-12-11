@@ -42,7 +42,9 @@ main{max-width:760px;margin:0 auto;padding:16px 14px calc(env(safe-area-inset-bo
 .empty{color:var(--mute);text-align:center;padding:28px 10px}
 .search{width:100%;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--card);font-size:16px;margin-bottom:12px}
 .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:12px}
-.stats div{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px}
+.stats button{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;text-align:start;min-height:44px;position:relative}
+.stats button::after{content:'›';position:absolute;right:12px;top:10px;font-size:22px;color:var(--pri)}
+.stats button:active{background:var(--soft)}
 .stats b{display:block;font-size:26px}
 .stats span{font-size:13px;color:var(--mute)}
 .alert{background:var(--soft);border-radius:14px;padding:12px 14px;margin-bottom:12px;font-size:15px}
@@ -88,6 +90,20 @@ textarea.f{min-height:76px;resize:vertical}
 .c-pink{--cb:light-dark(#fff0f7,#26151e);--cl:light-dark(#f4c2dc,#5b2944)}
 .c-gray{--cb:light-dark(#f6f6f6,#1d1d1d);--cl:light-dark(#dedede,#3a3a3a)}
 .card[class*=" c-"]{background:var(--cb);border:1.5px solid var(--cl)}
+.grp{font-size:15px;color:var(--mute);font-weight:600;margin:18px 4px 8px}
+.card.act{border:1.5px solid var(--pri)}
+.live{display:inline-block;font-size:12px;font-weight:700;color:var(--pri);margin-bottom:2px}
+details.past{padding:12px 14px}
+details.past summary{list-style:none;cursor:pointer}
+details.past summary::-webkit-details-marker{display:none}
+details.past h3{font-size:16px;color:var(--mute);font-weight:600}
+details.past .meta{font-size:13px}
+details.past .mini .tag{font-size:12px;padding:1px 8px;margin-top:6px}
+details.past .chev{flex:none;font-size:24px;color:var(--mute);transition:transform .2s;line-height:1}
+details.past[open] .chev{transform:rotate(90deg)}
+details.past[open] .mini{display:none}
+details.past[open] h3{color:var(--ink);font-size:18px}
+.pbody{margin-top:4px}
 .ph{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
 .ph div{position:relative}
 .ph img{width:72px;height:72px;object-fit:cover;border-radius:10px;background:var(--soft);display:block}
@@ -322,7 +338,7 @@ function renderHome(){
   }else $('#weightList').innerHTML='<div class="meta">Nicio măsurătoare.</div>';
   const tx=D.illnesses.flatMap(i=>i.treatments||[]);
   const ab=tx.filter(t=>t.kind=='Antibiotic').length;
-  $('#stats').innerHTML=`<div><b>${D.illnesses.length}</b><span>boli</span></div><div><b>${ab}</b><span>antibiotice</span></div><div><b>${D.vaccines.length}</b><span>vaccinuri</span></div>`;
+  $('#stats').innerHTML=`<button data-go="ill"><b>${D.illnesses.length}</b><span>boli</span></button><button data-go="med" data-q="Antibiotic"><b>${ab}</b><span>antibiotice</span></button><button data-go="vac"><b>${D.vaccines.length}</b><span>vaccinuri</span></button>`;
   const al=[];
   const t=today();
   for(const m of D.cabinet){if(!m.exp)continue;const d=days(t,m.exp);if(d<0)al.push(`<b>${esc(m.name)}</b> a expirat (${fd(m.exp)}).`);else if(d<=30)al.push(`<b>${esc(m.name)}</b> expiră în ${d} zile.`)}
@@ -333,21 +349,38 @@ function renderHome(){
   $('#alerts').innerHTML=al.length?`<div class="alert">${al.join('<br>')}</div>`:'';
   $('#backupInfo').textContent=(lb?'Ultimul backup: '+fd(lb.slice(0,10))+'. ':'Niciun backup încă. ')+'Datele stau doar pe acest telefon. Salvează backup-ul în iCloud Drive / Fișiere.';
 }
-function illCard(x){
+function illParts(x){
   const d=x.end?days(x.start,x.end)+1:null;
   const tx=(x.treatments||[]).map((t,j)=>`<div><div class="row"><span><b>${esc(t.med)}</b>${t.substance?' <span class="meta">('+esc(t.substance)+')</span>':''}<br>${kchip(t.kind)}</span><button class="lnk" data-tx="${x.id}" data-j="${j}">✎</button></div><div class="meta">${[t.dose,t.days&&t.days+' zile',t.effect].filter(Boolean).map(esc).join(' · ')}</div>${thumbs(t.photos)}</div>`).join('');
-  return`<div class="card"><div class="row"><div><h3>${esc(x.title)}</h3><div class="meta">${fd(x.start)}${x.end?' – '+fd(x.end)+' ('+d+' zile)':' · în curs'}${D.child.dob?' · la '+ageAt(D.child.dob,x.start):''}</div></div><button class="lnk" data-edit="ill" data-id="${x.id}">Editează</button></div>
-  ${x.tmax?`<span class="tag w">febră max ${esc(num(x.tmax))}°C</span>`:''}${x.diagnosis?`<span class="tag">${esc(x.diagnosis)}</span>`:''}
+  const when=`${fd(x.start)}${x.end?' – '+fd(x.end)+' ('+d+' zile)':' · în curs'}${D.child.dob?' · la '+ageAt(D.child.dob,x.start):''}`;
+  const body=`${x.tmax?`<span class="tag w">febră max ${esc(num(x.tmax))}°C</span>`:''}${x.diagnosis?`<span class="tag">${esc(x.diagnosis)}</span>`:''}
   ${x.symptoms?`<p style="margin:8px 0 0">${esc(x.symptoms)}</p>`:''}
   ${x.analyses?`<p class="meta" style="margin:6px 0 0">Analize: ${esc(x.analyses)}</p>`:''}
   ${x.notes?`<p class="meta" style="margin:6px 0 0">${esc(x.notes)}</p>`:''}${thumbs(x.photos)}
-  <div class="tx">${tx}<button class="btn" style="width:100%;margin-top:6px" data-newtx="${x.id}">+ Adaugă tratament (medicament)</button></div></div>`;
+  <div class="tx">${tx}<button class="btn" style="width:100%;margin-top:6px" data-newtx="${x.id}">+ Adaugă tratament (medicament)</button></div>`;
+  return{when,body};
 }
+function illCard(x){
+  const{when,body}=illParts(x);
+  return`<div class="card act"><div class="row"><div><span class="live">În curs</span><h3>${esc(x.title)}</h3><div class="meta">${when}</div></div><button class="lnk" data-edit="ill" data-id="${x.id}">Editează</button></div>${body}</div>`;
+}
+function pastCard(x,open){
+  const{when,body}=illParts(x);
+  const mini=`${x.tmax?`<span class="tag w">${esc(num(x.tmax))}°C</span>`:''}${(x.treatments||[]).map(t=>`<span class="tag k k-${KC[t.kind]||'gray'}">${esc(t.med)}</span>`).join('')}`;
+  return`<details class="card past"${open?' open':''}><summary><div class="row"><div><h3>${esc(x.title)}</h3><div class="meta">${when}</div></div><span class="chev" aria-hidden="true">›</span></div>${mini?`<div class="mini">${mini}</div>`:''}</summary>
+  <div class="pbody"><div style="text-align:end"><button class="lnk" data-edit="ill" data-id="${x.id}">Editează</button></div>${body}</div></details>`;
+}
+const openPast=new Set();
 function renderIll(){
   const q=norm($('#qIll').value);
+  openPast.clear();document.querySelectorAll('#illList details[open]').forEach(d=>openPast.add(d.dataset.id));
   let l=[...D.illnesses].sort(byDate('start'));
   if(q)l=l.filter(x=>norm(JSON.stringify(x)).includes(q));
-  $('#illList').innerHTML=l.length?l.map(illCard).join(''):`<div class="empty">${q?'Nimic găsit.':'Nicio boală înregistrată. Apasă „+ Boală nouă”.'}</div>`;
+  if(!l.length){$('#illList').innerHTML=`<div class="empty">${q?'Nimic găsit.':'Nicio boală înregistrată. Apasă „+ Boală nouă”.'}</div>`;return}
+  const act=l.filter(x=>!x.end),past=l.filter(x=>x.end);
+  let h=act.map(illCard).join('');let yr='';
+  for(const x of past){const y=(x.start||'').slice(0,4);if(y!==yr){yr=y;h+=`<h3 class="grp">${esc(y||'Fără dată')}</h3>`}h+=pastCard(x,!!q).replace('<details class="card past"',`<details data-id="${x.id}" class="card past"`).replace(`data-id="${x.id}" class="card past">`,`data-id="${x.id}" class="card past"${openPast.has(x.id)?' open':''}>`)}
+  $('#illList').innerHTML=h;
 }
 function renderMed(){
   const q=norm($('#qMed').value);const g={};
@@ -397,7 +430,10 @@ document.addEventListener('click',e=>{
   if(b.id=='viewX'){$('#view').classList.remove('on');return}
   if(b.dataset.rmph&&ctx){const id=b.dataset.rmph;ctx.photos=ctx.photos.filter(x=>x!=id);if(ctx.added.includes(id)){pDel(id);ctx.added=ctx.added.filter(x=>x!=id)}else ctx.removed.push(id);drawFormPh();return}
   if(b.dataset.ics){const ev=D.events.find(x=>x.id==b.dataset.ics);if(ev)openIcs(ev);return}
-  if(b.dataset.tab){document.querySelectorAll('nav button').forEach(n=>n.classList.toggle('on',n===b));document.querySelectorAll('.sec').forEach(s=>s.classList.toggle('on',s.id=='s-'+b.dataset.tab));window.scrollTo(0,0);return}
+  if(b.dataset.tab||b.dataset.go){const t=b.dataset.tab||b.dataset.go;
+    document.querySelectorAll('nav button').forEach(n=>n.classList.toggle('on',n.dataset.tab==t));document.querySelectorAll('.sec').forEach(s=>s.classList.toggle('on',s.id=='s-'+t));
+    if(t=='med'){$('#qMed').value=b.dataset.q||'';renderMed()}
+    window.scrollTo(0,0);return}
   const a=b.dataset.act;
   if(a=='profile')return openForm('profile',D.child);
   if(a&&a.startsWith('new-'))return openForm(a.slice(4));
