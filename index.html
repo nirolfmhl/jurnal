@@ -67,7 +67,13 @@ textarea.f{min-height:76px;resize:vertical}
 :focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 .bars div{display:flex;align-items:center;gap:8px;font-size:14px;margin:4px 0}
 .bars i{display:block;height:10px;border-radius:5px;background:var(--pri)}
-#report{display:none}
+.rep{width:100%;background:#fff;color:#111;font:13px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;padding:24px;color-scheme:light}
+.rep h1{font-size:22px;margin:0 0 4px}.rep h2{font-size:16px;margin:18px 0 6px;color:#1d5f56}.rep table{width:100%;border-collapse:collapse}.rep td,.rep th{border:1px solid #bbb;padding:5px 6px;text-align:left;vertical-align:top}.rep th{background:#eef6f4}.rep tr{break-inside:avoid}.rep .al{background:#fde5de;border-radius:8px;padding:8px 10px;margin-top:8px}
+.lnk.sm{font-size:14px;color:var(--mute);font-weight:500;min-height:40px}
+.chk{display:flex;gap:10px;align-items:flex-start;background:var(--hot);border-radius:12px;padding:12px;margin-top:14px;font-size:15px}
+.chk input{width:22px;height:22px;flex:none;margin:1px 0 0}
+.btn.dz{background:var(--bad);color:#fff}.btn:disabled{opacity:.4}
+.cmp{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-top:10px}.cmp div{background:var(--soft);border-radius:12px;padding:10px;font-size:14px}.cmp b{display:block;margin-bottom:4px}
 .tag.k{font-weight:600}
 .k-red{background:light-dark(#fde2e0,#3b1d1b);color:light-dark(#b42318,#ffa198)}
 .k-blue{background:light-dark(#dfeefe,#172a40);color:light-dark(#1d5fb0,#93c2ff)}
@@ -179,10 +185,11 @@ details.past[open] h3{color:var(--ink);font-size:18px}
     <p class="meta" id="backupInfo"></p>
     <div class="btns">
       <button class="btn p" data-act="export">Salvează backup</button>
-      <button class="btn" data-act="import">Restaurează</button>
+      <button class="btn" data-act="pdf">Raport PDF pentru medic</button>
     </div>
-    <div class="btns" style="margin-top:10px">
-      <button class="btn" data-act="print">Raport pentru medic (PDF)</button>
+    <div style="margin-top:14px;border-top:1px solid var(--line);padding-top:6px;display:flex;gap:16px;flex-wrap:wrap">
+      <button class="lnk sm" data-act="import">Restaurează din backup…</button>
+      <button class="lnk sm" data-act="undo" id="undoBtn" hidden>Anulează ultima restaurare</button>
     </div>
     <input type="file" id="fileIn" accept=".json,application/json" hidden>
   </div>
@@ -372,6 +379,7 @@ function renderHome(){
   const lb=D.lastBackup;const sinceB=lb?days(lb.slice(0,10),t):null;
   if(D.illnesses.length+D.vaccines.length+D.cabinet.length>0&&(sinceB===null||sinceB>30))al.push(`Nu ai mai făcut backup ${lb?'de '+sinceB+' zile':'niciodată'}. Salvează unul mai jos.`);
   $('#alerts').innerHTML=al.length?`<div class="alert">${al.join('<br>')}</div>`:'';
+  try{$('#undoBtn').hidden=!localStorage.getItem(UNDO)}catch(e){}
   $('#backupInfo').textContent=(lb?'Ultimul backup: '+fd(lb.slice(0,10))+'. ':'Niciun backup încă. ')+'Datele stau doar pe acest telefon. Salvează backup-ul în iCloud Drive / Fișiere.';
 }
 function illParts(x){
@@ -500,8 +508,10 @@ document.addEventListener('click',e=>{
   if(a=='profile')return openForm('profile',D.child);
   if(a&&a.startsWith('new-'))return openForm(a.slice(4));
   if(a=='export')return doExport();
-  if(a=='import')return $('#fileIn').click();
-  if(a=='print'){buildReport();return window.print()}
+  if(a=='import')return askRestore();
+  if(a=='pdf')return makePdf();
+  if(a=='undo')return askUndo();
+  if(b.dataset.close!==undefined){close();return}
   if(b.dataset.edit){const ty=b.dataset.edit;const l=D[F[ty].list];const it=b.dataset.id?l.find(x=>x.id==b.dataset.id):l[+b.dataset.i];if(it)openForm(ty,it);return}
   if(b.dataset.newtx){const p=D.illnesses.find(x=>x.id==b.dataset.newtx);if(p)openForm('tx',null,p);return}
   if(b.dataset.tx){const p=D.illnesses.find(x=>x.id==b.dataset.tx);if(p)openForm('tx',p.treatments[+b.dataset.j],p);return}
@@ -522,28 +532,77 @@ async function doExport(){
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();
   render();
 }
+const UNDO='jurnal-sanatate-undo';
+function showSheet(h){ctx=null;$('#sheet').innerHTML=h;$('#ov').classList.add('on')}
+const pl=(n,a,b)=>n+' '+(n==1?a:b);
+const cnt=o=>`${pl((o.illnesses||[]).length,'boală','boli')}<br>${pl((o.vaccines||[]).length,'vaccin','vaccinuri')}<br>${pl((o.cabinet||[]).length,'medicament','medicamente')} în dulăpior<br>${pl((o.events||[]).length,'programare','programări')}`;
+function askRestore(){
+  showSheet(`<h2>Restaurare din backup</h2>
+  <p>Restaurarea <b>înlocuiește toate datele</b> din aplicație cu cele din fișierul de backup.</p>
+  <p class="meta">Recomandat: salvează întâi un backup cu datele de acum.</p>
+  <div class="btns"><button type="button" class="btn p" data-act="export" style="flex:1 1 100%">Salvează întâi un backup</button></div>
+  <div class="btns"><button type="button" class="btn" data-close>Renunță</button><button type="button" class="btn" id="pickF">Continuă: alege fișierul</button></div>`);
+  $('#pickF').onclick=()=>$('#fileIn').click();
+}
 $('#fileIn').addEventListener('change',async e=>{
   const f=e.target.files[0];e.target.value='';if(!f)return;
-  try{
-    const o=JSON.parse(await f.text());
-    if(!o||o.v!==1||!Array.isArray(o.illnesses))throw 0;
-    if(!confirm('Înlocuiești toate datele de pe acest telefon cu cele din backup?'))return;
+  let o;try{o=JSON.parse(await f.text());if(!o||o.v!==1||!Array.isArray(o.illnesses))throw 0}
+  catch(err){showSheet(`<h2>Fișier nepotrivit</h2><p>Fișierul ales nu pare un backup al acestei aplicații. Nu s-a modificat nimic.</p><div class="btns"><button type="button" class="btn" data-close>Închide</button></div>`);return}
+  const nPh=Object.keys(o.photos||{}).length;
+  showSheet(`<h2>Confirmă restaurarea</h2>
+  <p class="meta">${esc(f.name)}${o.lastBackup?' · salvat '+fd(o.lastBackup.slice(0,10)):''}</p>
+  <div class="cmp"><div><b>Acum în aplicație</b>${cnt(D)}</div><div><b>În backup</b>${cnt(o)}<br>${pl(nPh,'poză','poze')}</div></div>
+  <label class="chk"><input type="checkbox" id="okR"><span>Înțeleg că datele de acum vor fi <b>înlocuite</b> cu cele din backup.</span></label>
+  <div class="btns"><button type="button" class="btn" data-close>Renunță</button><button type="button" class="btn dz" id="doR" disabled>Restaurează</button></div>`);
+  $('#okR').onchange=ev=>{$('#doR').disabled=!ev.target.checked};
+  $('#doR').onclick=async()=>{
+    try{localStorage.setItem(UNDO,JSON.stringify(D))}catch(err){}
     const ph=o.photos||{};delete o.photos;
-    for(const k in ph){await pPut(k,ph[k]);pCache.set(k,ph[k])}
-    D=Object.assign(blank(),o);save();render();alert('Date restaurate.');
-  }catch(err){alert('Fișierul nu pare un backup valid al acestei aplicații.')}
+    for(const k in ph){try{await pPut(k,ph[k]);pCache.set(k,ph[k])}catch(err){}}
+    D=Object.assign(blank(),o);save();render();
+    showSheet(`<h2>Date restaurate</h2><p>Gata. Dacă ai greșit fișierul, poți reveni cu „Anulează ultima restaurare” de pe Acasă.</p><div class="btns"><button type="button" class="btn p" data-close>OK</button></div>`);
+  };
 });
+function askUndo(){
+  let u=null;try{u=JSON.parse(localStorage.getItem(UNDO)||'null')}catch(e){}
+  if(!u)return;
+  showSheet(`<h2>Anulează ultima restaurare?</h2><p>Revii la datele de dinainte de restaurare.</p>
+  <div class="cmp"><div><b>Acum</b>${cnt(D)}</div><div><b>Înainte</b>${cnt(u)}</div></div>
+  <div class="btns"><button type="button" class="btn" data-close>Renunță</button><button type="button" class="btn p" id="doU">Revino</button></div>`);
+  $('#doU').onclick=()=>{D=Object.assign(blank(),u);save();try{localStorage.removeItem(UNDO)}catch(e){}render();close()};
+}
+function loadPdfLib(){return window.html2pdf?Promise.resolve():new Promise((res,rej)=>{const sc=document.createElement('script');sc.src='html2pdf.bundle.min.js';sc.onload=res;sc.onerror=()=>rej(new Error('Nu am putut încărca generatorul de PDF. Verifică conexiunea la internet și încearcă din nou.'));document.head.appendChild(sc)})}
+async function makePdf(){
+  showSheet(`<h2>Raport pentru medic</h2><p class="meta">Se pregătește PDF-ul…</p>`);
+  try{
+    await loadPdfLib();const el=document.createElement('div');el.className='rep';el.innerHTML=buildReport();
+    const name=('Istoric medical '+(D.child.name||'')+' '+today()).replace(/\s+/g,' ').trim()+'.pdf';
+    const sy=window.scrollY;window.scrollTo(0,0);
+    let blob;try{blob=await window.html2pdf().set({margin:[10,8,12,8],filename:name,image:{type:'jpeg',quality:.95},html2canvas:{scale:2,backgroundColor:'#ffffff',scrollX:0,scrollY:0},jsPDF:{unit:'mm',format:'a4',orientation:'portrait'},pagebreak:{mode:['css','avoid-all']}}).from(el).outputPdf('blob')}finally{window.scrollTo(0,sy)}
+    const file=new File([blob],name,{type:'application/pdf'});
+    showSheet(`<h2>Raportul e gata</h2><p class="meta">${esc(name)} · ${Math.max(1,Math.round(blob.size/1024))} KB</p>
+    <div class="btns"><button type="button" class="btn p" id="pdfGo" style="flex:1 1 100%">Distribuie / Salvează PDF</button></div>
+    <div class="btns"><button type="button" class="btn" data-close>Închide</button></div>`);
+    $('#pdfGo').onclick=async()=>{
+      try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:name});return}}catch(e){if(e&&e.name=='AbortError')return}
+      const u=URL.createObjectURL(blob);const l=document.createElement('a');l.href=u;l.download=name;document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),6e4);
+    };
+  }catch(err){showSheet(`<h2>Nu am putut crea PDF-ul</h2><p>${esc(err&&err.message||'Eroare necunoscută')}</p><div class="btns"><button type="button" class="btn" data-close>Închide</button></div>`)}
+}
 
 /* ---------- report ---------- */
 function buildReport(){
-  const c=D.child;const t=(rows,h)=>rows.length?`<table><tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr>${rows.map(r=>`<tr>${r.map(x=>`<td>${esc(x)}</td>`).join('')}</tr>`).join('')}</table>`:'<p>—</p>';
-  const tx=D.illnesses.flatMap(i=>(i.treatments||[]).map(x=>[fd(x.start||i.start),x.med,x.substance,x.kind,x.dose,x.days,x.effect,i.title])).sort((a,b)=>0);
-  $('#report').innerHTML=`<h1>${esc(c.name||'Copil')} — istoric medical</h1><p>Născut: ${fd(c.dob)} · Grupa: ${esc(c.blood||'—')} · Generat: ${fd(today())}</p>
-  <h2>Alergii și reacții</h2>${t(D.allergies.map(x=>[x.what,x.reaction,fd(x.date)]),['La ce','Reacție','Data'])}
-  <h2>Boli</h2>${t([...D.illnesses].sort(byDate('start')).map(x=>[fd(x.start)+(x.end?' – '+fd(x.end):''),x.title,x.diagnosis,x.tmax&&num(x.tmax)+'°C',x.symptoms]),['Perioada','Boala','Diagnostic','Febră max','Simptome'])}
-  <h2>Tratamente</h2>${t(tx,['Data','Medicament','Substanță','Tip','Doză','Zile','Efect','Pentru'])}
-  <h2>Vaccinuri</h2>${t([...D.vaccines].sort(byDate('date')).map(x=>[fd(x.date),x.name,x.dose,x.product,x.lot,x.reaction]),['Data','Vaccin','Doza','Produs','Lot','Reacție'])}
-  <h2>Greutate</h2>${t([...D.weights].sort(byDate('date')).map(x=>[fd(x.date),x.kg&&num(x.kg)+' kg',x.cm&&num(x.cm)+' cm']),['Data','Greutate','Înălțime'])}`;
+  const c=D.child;const t=(rows,h)=>rows.length?`<table><tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr>${rows.map(r=>`<tr>${r.map(x=>`<td>${esc(x??'')}</td>`).join('')}</tr>`).join('')}</table>`:'<p>—</p>';
+  const age=d=>c.dob&&d?ageAt(c.dob,d):'';
+  const tx=D.illnesses.flatMap(i=>(i.treatments||[]).map(x=>({d:x.start||i.start,r:[fd(x.start||i.start),x.med,x.substance,x.kind,x.dose,x.days,x.effect,i.title]}))).sort((a,b)=>(b.d||'').localeCompare(a.d||'')).map(x=>x.r);
+  return `<h1>${esc(c.name||'Copil')} — istoric medical</h1>
+  <p>Născut: ${fd(c.dob)}${c.dob?' ('+ageAt(c.dob)+')':''} · Grupa sanguină: ${esc(c.blood||'—')}${c.doctor?' · Medic: '+esc(c.doctor):''} · Generat: ${fd(today())}</p>
+  ${D.allergies.length?`<div class="al"><b>Alergii / reacții:</b> ${D.allergies.map(x=>esc(x.what)+(x.reaction?' ('+esc(x.reaction)+')':'')).join('; ')}</div>`:''}
+  ${c.notes?`<p>${esc(c.notes)}</p>`:''}
+  <h2>Boli</h2>${t([...D.illnesses].sort(byDate('start')).map(x=>[fd(x.start)+(x.end?' – '+fd(x.end):' (în curs)'),age(x.start),x.title,x.diagnosis,x.tmax&&num(x.tmax)+'°C',x.symptoms]),['Perioada','Vârsta','Boala','Diagnostic','Febră max','Simptome'])}
+  <h2>Tratamente</h2>${t(tx,['Data','Medicament','Substanță','Categorie','Doză','Zile','Efect','Pentru'])}
+  <h2>Vaccinuri</h2>${t([...D.vaccines].sort(byDate('date')).map(x=>[fd(x.date),age(x.date),x.name,x.dose,x.product,x.lot,x.reaction]),['Data','Vârsta','Vaccin','Doza','Produs','Lot','Reacție'])}
+  <h2>Greutate și înălțime</h2>${t([...D.weights].sort(byDate('date')).map(x=>[fd(x.date),age(x.date),x.kg&&num(x.kg)+' kg',x.cm&&num(x.cm)+' cm']),['Data','Vârsta','Greutate','Înălțime'])}`;
 }
 
 if('serviceWorker' in navigator&&location.protocol.startsWith('http')){navigator.serviceWorker.register('sw.js').catch(()=>{})}
