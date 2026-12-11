@@ -77,6 +77,17 @@ textarea.f{min-height:76px;resize:vertical}
 .k-orange{background:light-dark(#fde9d9,#3a2618);color:light-dark(#b4540a,#ffb780)}
 .k-pink{background:light-dark(#fce4f1,#3a1c2d);color:light-dark(#a8326e,#ff9fd0)}
 .k-gray{background:light-dark(#ececec,#2a2a2a);color:light-dark(#555,#bbb)}
+.c-red{--cb:light-dark(#fff1ef,#261716);--cl:light-dark(#f5c6c0,#5a2723)}
+.c-blue{--cb:light-dark(#eef5ff,#141f2d);--cl:light-dark(#bcd7fb,#24426a)}
+.c-yellow{--cb:light-dark(#fffae4,#25210f);--cl:light-dark(#f2dd8c,#55491c)}
+.c-purple{--cb:light-dark(#f6f0ff,#1f1a2d);--cl:light-dark(#d7c3fa,#43336b)}
+.c-green{--cb:light-dark(#eefaf0,#14221a);--cl:light-dark(#b7e4c0,#285237)}
+.c-teal{--cb:light-dark(#ecfaf8,#122321);--cl:light-dark(#b0e6df,#22504b)}
+.c-indigo{--cb:light-dark(#f0f2ff,#171a2d);--cl:light-dark(#c3c9f8,#2f3772)}
+.c-orange{--cb:light-dark(#fff4ea,#261b12);--cl:light-dark(#f6cfab,#5c3a1f)}
+.c-pink{--cb:light-dark(#fff0f7,#26151e);--cl:light-dark(#f4c2dc,#5b2944)}
+.c-gray{--cb:light-dark(#f6f6f6,#1d1d1d);--cl:light-dark(#dedede,#3a3a3a)}
+.card[class*=" c-"]{background:var(--cb);border:1.5px solid var(--cl)}
 .ph{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
 .ph div{position:relative}
 .ph img{width:72px;height:72px;object-fit:cover;border-radius:10px;background:var(--soft);display:block}
@@ -210,6 +221,7 @@ const PH=['ill','vac','cab','tx'];
 
 const KC={'Antibiotic':'red','Antitermic / antiinflamator':'blue','Antiviral':'yellow','Antihistaminic':'purple','Probiotic':'green','Spray / picături nazale':'teal','Inhalator / aerosoli':'indigo','Corticosteroid':'orange','Supliment':'pink','Altul':'gray'};
 const KINDS=['','Antibiotic','Antitermic / antiinflamator','Antiviral','Antihistaminic','Probiotic','Spray / picături nazale','Inhalator / aerosoli','Corticosteroid','Supliment','Altul'];
+const kcls=k=>k?' c-'+(KC[k]||'gray'):'';
 const kchip=k=>k?`<span class="tag k k-${KC[k]||'gray'}">${esc(k)}</span>`:'';
 const num=v=>String(v??'').replace('.',',');
 const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').trim();
@@ -345,7 +357,7 @@ function renderMed(){
   l.sort((a,b)=>(b.uses[0].t.start||b.uses[0].i.start||'').localeCompare(a.uses[0].t.start||a.uses[0].i.start||''));
   $('#medList').innerHTML=l.length?l.map(m=>{
     const bad=m.uses.some(u=>u.t.effect=='Reacție adversă');
-    return`<div class="card"><h3>${esc(m.name)}</h3><div class="meta">${esc(m.sub||'')}</div>
+    return`<div class="card${kcls(m.kind)}"><h3>${esc(m.name)}</h3><div class="meta">${esc(m.sub||'')}</div>
     ${kchip(m.kind)}<span class="tag">${m.uses.length} ${m.uses.length==1?'dată':'ori'}</span>${bad?'<span class="tag b">reacție adversă</span>':''}
     <div class="tx">${m.uses.map(u=>`<div><b>${fd(u.t.start||u.i.start)}</b> — ${esc(u.i.title)}<div class="meta">${[u.t.dose,u.t.days&&u.t.days+' zile',u.t.effect,u.t.prescribed&&'prescris de '+u.t.prescribed].filter(Boolean).map(esc).join(' · ')}</div></div>`).join('')}</div></div>`}).join(''):`<div class="empty">${q?'Nimic găsit.':'Medicamentele apar aici când adaugi tratamente la o boală.'}</div>`;
 }
@@ -357,7 +369,7 @@ function renderCab(){
   const t=today();
   const l=[...D.cabinet].sort((a,b)=>(a.exp||'9999').localeCompare(b.exp||'9999'));
   $('#cabList').innerHTML=l.length?l.map(x=>{const d=x.exp?days(t,x.exp):null;const st=d===null?'':d<0?'<span class="tag b">expirat</span>':d<=30?`<span class="tag w">expiră în ${d} zile</span>`:`<span class="tag">valabil până ${fd(x.exp)}</span>`;
-    return`<div class="card"><div class="row"><div><h3>${esc(x.name)}</h3><div class="meta">${[x.substance,x.form,x.qty,x.place].filter(Boolean).map(esc).join(' · ')}</div></div><button class="lnk" data-edit="cab" data-id="${x.id}">Editează</button></div>${kchip(x.kind)}${st}${x.opened?`<span class="tag">deschis ${fd(x.opened)}</span>`:''}${x.notes?`<p class="meta" style="margin:6px 0 0">${esc(x.notes)}</p>`:''}${thumbs(x.photos)}</div>`}).join(''):'<div class="empty">Dulăpiorul e gol. Adaugă ce ai în casă.</div>';
+    return`<div class="card${kcls(x.kind)}"><div class="row"><div><h3>${esc(x.name)}</h3><div class="meta">${[x.substance,x.form,x.qty,x.place].filter(Boolean).map(esc).join(' · ')}</div></div><button class="lnk" data-edit="cab" data-id="${x.id}">Editează</button></div>${kchip(x.kind)}${st}${x.opened?`<span class="tag">deschis ${fd(x.opened)}</span>`:''}${x.notes?`<p class="meta" style="margin:6px 0 0">${esc(x.notes)}</p>`:''}${thumbs(x.photos)}</div>`}).join(''):'<div class="empty">Dulăpiorul e gol. Adaugă ce ai în casă.</div>';
 }
 const MON=['ian','feb','mar','apr','mai','iun','iul','aug','sep','oct','nov','dec'];
 function evRow(e,past){const d=pd(e.date);const left=days(today(),e.date);
