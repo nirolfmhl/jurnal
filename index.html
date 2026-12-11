@@ -391,7 +391,7 @@ function renderMed(){
   $('#medList').innerHTML=l.length?l.map(m=>{
     const bad=m.uses.some(u=>u.t.effect=='Reacție adversă');
     return`<div class="card${kcls(m.kind)}"><h3>${esc(m.name)}</h3><div class="meta">${esc(m.sub||'')}</div>
-    ${kchip(m.kind)}<span class="tag">${m.uses.length} ${m.uses.length==1?'dată':'ori'}</span>${bad?'<span class="tag b">reacție adversă</span>':''}
+    ${kchip(m.kind)}<span class="tag">${(n=>n==1?'folosit 1 dată':'folosit '+(n>=20?'de ':'de ')+n+' ori')(m.uses.length)}</span>${bad?'<span class="tag b">reacție adversă</span>':''}
     <div class="tx">${m.uses.map(u=>`<div><b>${fd(u.t.start||u.i.start)}</b> — ${esc(u.i.title)}<div class="meta">${[u.t.dose,u.t.days&&u.t.days+' zile',u.t.effect,u.t.prescribed&&'prescris de '+u.t.prescribed].filter(Boolean).map(esc).join(' · ')}</div></div>`).join('')}</div></div>`}).join(''):`<div class="empty">${q?'Nimic găsit.':'Medicamentele apar aici când adaugi tratamente la o boală.'}</div>`;
 }
 function renderVac(){
