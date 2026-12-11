@@ -33,6 +33,7 @@ main{max-width:760px;margin:0 auto;padding:16px 14px calc(env(safe-area-inset-bo
 .card h3{font-size:18px}
 .meta{color:var(--mute);font-size:14px}
 .row{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.row>div,.row>span{flex:1 1 auto}.row>.lnk{flex:none;white-space:nowrap}
 .tag{display:inline-block;font-size:13px;padding:2px 9px;border-radius:999px;background:var(--soft);margin:6px 6px 0 0}
 .tag.w{color:var(--warn);background:var(--hot)}.tag.b{color:var(--bad);background:var(--hot)}
 .tx{border-top:1px dashed var(--line);margin-top:10px;padding-top:10px}
@@ -227,10 +228,12 @@ function openForm(type,item,parent,preset){
   const sheet=$('#sheet');
   sheet.innerHTML=`<h2>${item?'Editează':'Adaugă'}: ${def.t}</h2>${defs.map(inp).join('')}
   ${PH.includes(type)?`<label>Poze (rețetă, analize, ambalaj, erupție…)</label><div class="ph" id="fPh"></div><button type="button" class="lnk" id="fPhAdd">+ Adaugă poză</button>`:''}
+  ${type=='tx'?'<div class="btns"><button type="button" class="btn p" id="fCab" style="flex:1 1 100%">Salvează și adaugă în dulăpior</button></div>':''}
   ${type=='ill'?'<div class="btns"><button type="button" class="btn p" id="fTx" style="flex:1 1 100%">Salvează și adaugă tratament</button></div>':''}
   <div class="btns">${item&&type!='profile'?'<button type="button" class="btn d" id="fDel">Șterge</button>':''}<button type="button" class="btn" id="fCancel">Renunță</button><button class="btn p">Salvează</button></div>`;
   $('#ov').classList.add('on');
   $('#fCancel').onclick=()=>close();
+  const fcab=$('#fCab');if(fcab)fcab.onclick=()=>{ctx.thenCab=true;sheet.requestSubmit()};
   const ftx=$('#fTx');if(ftx)ftx.onclick=()=>{ctx.thenTx=true;sheet.requestSubmit()};
   if(PH.includes(type)){drawFormPh();$('#fPhAdd').onclick=()=>$('#phIn').click()}
   const del=$('#fDel');if(del)del.onclick=()=>{if(!confirm('Ștergi definitiv această înregistrare?'))return;remove(type,item,parent);close();render()};
@@ -264,9 +267,11 @@ $('#sheet').addEventListener('submit',e=>{
   if(type=='vac'){const vid=item?item.id:D.vaccines[D.vaccines.length-1].id;const ex=D.events.find(e=>e.src==vid);
     if(o.next){if(ex){ex.date=o.next;ex.title='Vaccin: '+o.name+' (doza următoare)'}else D.events.push({id:uid(),src:vid,title:'Vaccin: '+o.name+' (doza următoare)',kind:'Vaccin',date:o.next,time:'',where:o.where||'',notes:''})}
     else if(ex&&item)D.events=D.events.filter(e=>e!==ex)}
-  const thenTx=ctx.thenTx,ill=type=='ill'?(item||D.illnesses[D.illnesses.length-1]):null;
+  const thenCab=ctx.thenCab,thenTx=ctx.thenTx,ill=type=='ill'?(item||D.illnesses[D.illnesses.length-1]):null;
   save();close(true);render();
   if(thenTx&&ill)openForm('tx',null,ill);
+  if(thenCab){const ex=D.cabinet.find(m=>norm(m.name)==norm(o.med));
+    if(ex)openForm('cab',ex);else openForm('cab',null,null,{name:o.med,substance:o.substance})}
 });
 $('#ov').addEventListener('click',e=>{if(e.target.id=='ov')close()});
 
