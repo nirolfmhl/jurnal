@@ -196,6 +196,7 @@ function compress(file){return new Promise((res,rej)=>{const u=URL.createObjectU
 const thumbs=(ids)=>ids&&ids.length?`<div class="ph">${ids.map(id=>`<img data-ph="${esc(id)}" data-big="${esc(id)}" alt="Poză">`).join('')}</div>`:'';
 const PH=['ill','vac','cab','tx'];
 
+const num=v=>String(v??'').replace('.',',');
 const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').trim();
 
 /* ---------- form definitions ---------- */
@@ -215,10 +216,10 @@ function openForm(type,item,parent,preset){
   const def=F[type];ctx={type,item,parent,preset,photos:[...((item&&item.photos)||[])],added:[],removed:[]};
   const v=item||Object.assign({},preset||{});
   const inp=([k,l,t,req,x])=>{
-    const val=esc(v[k]??'');
+    const val=esc(t=='number'?String(v[k]??'').replace('.',','):(v[k]??''));
     if(t=='textarea')return`<label for="f_${k}">${l}</label><textarea class="f" id="f_${k}" name="${k}">${val}</textarea>`;
     if(t=='select')return`<label for="f_${k}">${l}</label><select class="f" id="f_${k}" name="${k}">${x.map(o=>`<option${o==v[k]?' selected':''}>${esc(o)}</option>`).join('')}</select>`;
-    return`<label for="f_${k}">${l}${req?' *':''}</label><input class="f" id="f_${k}" name="${k}" type="${t}" ${t=='number'?'step="any" inputmode="decimal"':''} ${x?`list="${x}"`:''} ${req?'required':''} value="${val}">`;
+    return`<label for="f_${k}">${l}${req?' *':''}</label><input class="f" id="f_${k}" name="${k}" type="${t=='number'?'text':t}" ${t=='number'?'inputmode="decimal"':''} ${x?`list="${x}"`:''} ${req?'required':''} value="${val}">`;
   };
   const defs=def.f.map(a=>{const c=[...a];return c});
   if(!item&&type=='tx'&&parent)v.start=parent.start;
@@ -226,9 +227,11 @@ function openForm(type,item,parent,preset){
   const sheet=$('#sheet');
   sheet.innerHTML=`<h2>${item?'Editează':'Adaugă'}: ${def.t}</h2>${defs.map(inp).join('')}
   ${PH.includes(type)?`<label>Poze (rețetă, analize, ambalaj, erupție…)</label><div class="ph" id="fPh"></div><button type="button" class="lnk" id="fPhAdd">+ Adaugă poză</button>`:''}
+  ${type=='ill'?'<div class="btns"><button type="button" class="btn p" id="fTx" style="flex:1 1 100%">Salvează și adaugă tratament</button></div>':''}
   <div class="btns">${item&&type!='profile'?'<button type="button" class="btn d" id="fDel">Șterge</button>':''}<button type="button" class="btn" id="fCancel">Renunță</button><button class="btn p">Salvează</button></div>`;
   $('#ov').classList.add('on');
   $('#fCancel').onclick=()=>close();
+  const ftx=$('#fTx');if(ftx)ftx.onclick=()=>{ctx.thenTx=true;sheet.requestSubmit()};
   if(PH.includes(type)){drawFormPh();$('#fPhAdd').onclick=()=>$('#phIn').click()}
   const del=$('#fDel');if(del)del.onclick=()=>{if(!confirm('Ștergi definitiv această înregistrare?'))return;remove(type,item,parent);close();render()};
 }
@@ -246,7 +249,9 @@ function remove(type,item,parent){
 $('#sheet').addEventListener('submit',e=>{
   e.preventDefault();if(!ctx)return;
   const {type,item,parent}=ctx;const fd=new FormData(e.target);const o={};
-  for(const[k]of F[type].f){let val=(fd.get(k)||'').toString().trim();o[k]=val}
+  for(const[k,l,t]of F[type].f){let val=(fd.get(k)||'').toString().trim();
+    if(t=='number'&&val){val=val.replace(/\s/g,'').replace(',','.');if(isNaN(+val)){alert('„'+l+'” trebuie să fie un număr, de ex. 38,4');return}}
+    o[k]=val}
   if(PH.includes(type)){o.photos=ctx.photos;ctx.removed.forEach(pDel)}
   if(type=='ev'&&ctx.preset)Object.assign(o,{src:ctx.preset.src||o.src});
   if(type=='profile'){D.child=o}
@@ -259,7 +264,9 @@ $('#sheet').addEventListener('submit',e=>{
   if(type=='vac'){const vid=item?item.id:D.vaccines[D.vaccines.length-1].id;const ex=D.events.find(e=>e.src==vid);
     if(o.next){if(ex){ex.date=o.next;ex.title='Vaccin: '+o.name+' (doza următoare)'}else D.events.push({id:uid(),src:vid,title:'Vaccin: '+o.name+' (doza următoare)',kind:'Vaccin',date:o.next,time:'',where:o.where||'',notes:''})}
     else if(ex&&item)D.events=D.events.filter(e=>e!==ex)}
+  const thenTx=ctx.thenTx,ill=type=='ill'?(item||D.illnesses[D.illnesses.length-1]):null;
   save();close(true);render();
+  if(thenTx&&ill)openForm('tx',null,ill);
 });
 $('#ov').addEventListener('click',e=>{if(e.target.id=='ov')close()});
 
@@ -280,7 +287,7 @@ function renderHome(){
   const w=[...D.weights].sort(byDate('date'));
   if(w.length){
     const ks=w.map(x=>+x.kg||0),mx=Math.max(...ks)||1,mn=Math.min(...ks)*.8;
-    $('#weightList').innerHTML=`<div class="bars">${w.slice(0,8).map(x=>`<div><span style="width:86px;flex:none">${pd(x.date).toLocaleDateString('ro-RO')}</span><span style="flex:1"><i style="width:${Math.max(6,((+x.kg||0)-mn)/((mx-mn)||1)*100)}%"></i></span><span style="flex:none;white-space:nowrap"><b>${x.kg?esc(x.kg)+' kg':''}</b>${x.cm?' <span class="meta">'+esc(x.cm)+' cm</span>':''}</span><button class="lnk" style="flex:none;padding:4px" data-edit="weight" data-id="${x.id}" aria-label="Editează">✎</button></div>`).join('')}</div>`;
+    $('#weightList').innerHTML=`<div class="bars">${w.slice(0,8).map(x=>`<div><span style="width:86px;flex:none">${pd(x.date).toLocaleDateString('ro-RO')}</span><span style="flex:1"><i style="width:${Math.max(6,((+x.kg||0)-mn)/((mx-mn)||1)*100)}%"></i></span><span style="flex:none;white-space:nowrap"><b>${x.kg?esc(num(x.kg))+' kg':''}</b>${x.cm?' <span class="meta">'+esc(num(x.cm))+' cm</span>':''}</span><button class="lnk" style="flex:none;padding:4px" data-edit="weight" data-id="${x.id}" aria-label="Editează">✎</button></div>`).join('')}</div>`;
   }else $('#weightList').innerHTML='<div class="meta">Nicio măsurătoare.</div>';
   const tx=D.illnesses.flatMap(i=>i.treatments||[]);
   const ab=tx.filter(t=>t.kind=='Antibiotic').length;
@@ -299,11 +306,11 @@ function illCard(x){
   const d=x.end?days(x.start,x.end)+1:null;
   const tx=(x.treatments||[]).map((t,j)=>`<div><div class="row"><span><b>${esc(t.med)}</b>${t.substance?' <span class="meta">('+esc(t.substance)+')</span>':''}</span><button class="lnk" data-tx="${x.id}" data-j="${j}">✎</button></div><div class="meta">${[t.kind,t.dose,t.days&&t.days+' zile',t.effect].filter(Boolean).map(esc).join(' · ')}</div>${thumbs(t.photos)}</div>`).join('');
   return`<div class="card"><div class="row"><div><h3>${esc(x.title)}</h3><div class="meta">${fd(x.start)}${x.end?' – '+fd(x.end)+' ('+d+' zile)':' · în curs'}${D.child.dob?' · la '+ageAt(D.child.dob,x.start):''}</div></div><button class="lnk" data-edit="ill" data-id="${x.id}">Editează</button></div>
-  ${x.tmax?`<span class="tag w">febră max ${esc(x.tmax)}°C</span>`:''}${x.diagnosis?`<span class="tag">${esc(x.diagnosis)}</span>`:''}
+  ${x.tmax?`<span class="tag w">febră max ${esc(num(x.tmax))}°C</span>`:''}${x.diagnosis?`<span class="tag">${esc(x.diagnosis)}</span>`:''}
   ${x.symptoms?`<p style="margin:8px 0 0">${esc(x.symptoms)}</p>`:''}
   ${x.analyses?`<p class="meta" style="margin:6px 0 0">Analize: ${esc(x.analyses)}</p>`:''}
   ${x.notes?`<p class="meta" style="margin:6px 0 0">${esc(x.notes)}</p>`:''}${thumbs(x.photos)}
-  <div class="tx">${tx}<button class="lnk" data-newtx="${x.id}">+ Adaugă tratament</button></div></div>`;
+  <div class="tx">${tx}<button class="btn" style="width:100%;margin-top:6px" data-newtx="${x.id}">+ Adaugă tratament (medicament)</button></div></div>`;
 }
 function renderIll(){
   const q=norm($('#qIll').value);
@@ -404,10 +411,10 @@ function buildReport(){
   const tx=D.illnesses.flatMap(i=>(i.treatments||[]).map(x=>[fd(x.start||i.start),x.med,x.substance,x.kind,x.dose,x.days,x.effect,i.title])).sort((a,b)=>0);
   $('#report').innerHTML=`<h1>${esc(c.name||'Copil')} — istoric medical</h1><p>Născut: ${fd(c.dob)} · Grupa: ${esc(c.blood||'—')} · Generat: ${fd(today())}</p>
   <h2>Alergii și reacții</h2>${t(D.allergies.map(x=>[x.what,x.reaction,fd(x.date)]),['La ce','Reacție','Data'])}
-  <h2>Boli</h2>${t([...D.illnesses].sort(byDate('start')).map(x=>[fd(x.start)+(x.end?' – '+fd(x.end):''),x.title,x.diagnosis,x.tmax&&x.tmax+'°C',x.symptoms]),['Perioada','Boala','Diagnostic','Febră max','Simptome'])}
+  <h2>Boli</h2>${t([...D.illnesses].sort(byDate('start')).map(x=>[fd(x.start)+(x.end?' – '+fd(x.end):''),x.title,x.diagnosis,x.tmax&&num(x.tmax)+'°C',x.symptoms]),['Perioada','Boala','Diagnostic','Febră max','Simptome'])}
   <h2>Tratamente</h2>${t(tx,['Data','Medicament','Substanță','Tip','Doză','Zile','Efect','Pentru'])}
   <h2>Vaccinuri</h2>${t([...D.vaccines].sort(byDate('date')).map(x=>[fd(x.date),x.name,x.dose,x.product,x.lot,x.reaction]),['Data','Vaccin','Doza','Produs','Lot','Reacție'])}
-  <h2>Greutate</h2>${t([...D.weights].sort(byDate('date')).map(x=>[fd(x.date),x.kg&&x.kg+' kg',x.cm&&x.cm+' cm']),['Data','Greutate','Înălțime'])}`;
+  <h2>Greutate</h2>${t([...D.weights].sort(byDate('date')).map(x=>[fd(x.date),x.kg&&num(x.kg)+' kg',x.cm&&num(x.cm)+' cm']),['Data','Greutate','Înălțime'])}`;
 }
 
 if('serviceWorker' in navigator&&location.protocol.startsWith('http')){navigator.serviceWorker.register('sw.js').catch(()=>{})}
