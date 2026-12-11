@@ -66,6 +66,17 @@ textarea.f{min-height:76px;resize:vertical}
 .bars div{display:flex;align-items:center;gap:8px;font-size:14px;margin:4px 0}
 .bars i{display:block;height:10px;border-radius:5px;background:var(--pri)}
 #report{display:none}
+.tag.k{font-weight:600}
+.k-red{background:light-dark(#fde2e0,#3b1d1b);color:light-dark(#b42318,#ffa198)}
+.k-blue{background:light-dark(#dfeefe,#172a40);color:light-dark(#1d5fb0,#93c2ff)}
+.k-yellow{background:light-dark(#fdf3c7,#36301a);color:light-dark(#8a6500,#f5d36b)}
+.k-purple{background:light-dark(#efe6fd,#2a2140);color:light-dark(#6b3fc0,#c7aaff)}
+.k-green{background:light-dark(#e0f5e4,#1a3322);color:light-dark(#257a3a,#8fd9a2)}
+.k-teal{background:light-dark(#dcf4f1,#163331);color:light-dark(#137a70,#7fdad0)}
+.k-indigo{background:light-dark(#e4e7fd,#1f2340);color:light-dark(#3a47b5,#a9b2ff)}
+.k-orange{background:light-dark(#fde9d9,#3a2618);color:light-dark(#b4540a,#ffb780)}
+.k-pink{background:light-dark(#fce4f1,#3a1c2d);color:light-dark(#a8326e,#ff9fd0)}
+.k-gray{background:light-dark(#ececec,#2a2a2a);color:light-dark(#555,#bbb)}
 .ph{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
 .ph div{position:relative}
 .ph img{width:72px;height:72px;object-fit:cover;border-radius:10px;background:var(--soft);display:block}
@@ -197,6 +208,9 @@ function compress(file){return new Promise((res,rej)=>{const u=URL.createObjectU
 const thumbs=(ids)=>ids&&ids.length?`<div class="ph">${ids.map(id=>`<img data-ph="${esc(id)}" data-big="${esc(id)}" alt="Poză">`).join('')}</div>`:'';
 const PH=['ill','vac','cab','tx'];
 
+const KC={'Antibiotic':'red','Antitermic / antiinflamator':'blue','Antiviral':'yellow','Antihistaminic':'purple','Probiotic':'green','Spray / picături nazale':'teal','Inhalator / aerosoli':'indigo','Corticosteroid':'orange','Supliment':'pink','Altul':'gray'};
+const KINDS=['','Antibiotic','Antitermic / antiinflamator','Antiviral','Antihistaminic','Probiotic','Spray / picături nazale','Inhalator / aerosoli','Corticosteroid','Supliment','Altul'];
+const kchip=k=>k?`<span class="tag k k-${KC[k]||'gray'}">${esc(k)}</span>`:'';
 const num=v=>String(v??'').replace('.',',');
 const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').trim();
 
@@ -206,10 +220,10 @@ const F={
  allergy:{t:'Alergie / reacție',list:'allergies',f:[['what','La ce? (medicament, aliment…)','text',1],['reaction','Ce reacție a avut','text'],['date','Când a fost observată','date'],['notes','Notițe','textarea']]},
  weight:{t:'Măsurătoare',list:'weights',f:[['date','Data','date',1],['kg','Greutate (kg)','number'],['cm','Înălțime (cm)','number']]},
  ill:{t:'Boală',list:'illnesses',f:[['title','Ce a avut','text',1,'dl-ill'],['start','Început','date',1],['end','Vindecat la','date'],['symptoms','Simptome','textarea'],['tmax','Febră maximă (°C)','number'],['diagnosis','Diagnostic medic','text'],['doctor','Medic / clinică','text'],['analyses','Analize făcute și rezultate','textarea'],['notes','Notițe (cum a evoluat, ce a ajutat)','textarea']]},
- tx:{t:'Tratament',list:null,f:[['med','Medicament (denumire comercială)','text',1],['substance','Substanță activă','text'],['kind','Tip','select',0,['','Antibiotic','Antitermic / antiinflamator','Antiviral','Antihistaminic','Probiotic','Spray / picături nazale','Inhalator / aerosoli','Corticosteroid','Supliment','Altul']],['dose','Doză și frecvență (ex: 5 ml la 12h)','text'],['start','Început','date'],['days','Câte zile','number'],['prescribed','Prescris de','text'],['effect','Efect / reacție','select',0,['','A funcționat bine','Efect slab','Reacție adversă','Oprit înainte de termen']],['notes','Notițe','textarea']]},
+ tx:{t:'Tratament',list:null,f:[['med','Medicament (denumire comercială)','text',1],['substance','Substanță activă','text'],['kind','Categorie','select',0,KINDS],['dose','Doză și frecvență (ex: 5 ml la 12h)','text'],['start','Început','date'],['days','Câte zile','number'],['prescribed','Prescris de','text'],['effect','Efect / reacție','select',0,['','A funcționat bine','Efect slab','Reacție adversă','Oprit înainte de termen']],['notes','Notițe','textarea']]},
  vac:{t:'Vaccin',list:'vaccines',f:[['name','Vaccin','text',1,'dl-vac'],['date','Data','date',1],['dose','Doza (ex: 1/3, rapel)','text'],['product','Produs','text'],['lot','Lot','text'],['where','Unde (cabinet)','text'],['reaction','Reacție după vaccin','text'],['next','Data dozei următoare (se adaugă la programări)','date']]},
  ev:{t:'Programare',list:'events',f:[['title','Ce','text',1],['kind','Tip','select',0,['Vaccin','Control pediatru','Analize','Tratament','Altul']],['date','Data','date',1],['time','Ora','time'],['where','Unde','text'],['notes','Notițe','textarea']]},
- cab:{t:'Medicament în casă',list:'cabinet',f:[['name','Medicament','text',1],['substance','Substanță activă','text'],['form','Formă','text',0,'dl-form'],['qty','Cantitate rămasă','text'],['exp','Expiră la','date'],['opened','Deschis la (sirop/picături)','date'],['place','Unde e pus','text'],['notes','Notițe (doză recomandată de medic etc.)','textarea']]}
+ cab:{t:'Medicament în casă',list:'cabinet',f:[['name','Medicament','text',1],['substance','Substanță activă','text'],['kind','Categorie','select',0,KINDS],['form','Formă','text',0,'dl-form'],['qty','Cantitate rămasă','text'],['exp','Expiră la','date'],['opened','Deschis la (sirop/picături)','date'],['place','Unde e pus','text'],['notes','Notițe (doză recomandată de medic etc.)','textarea']]}
 };
 
 let ctx=null;
@@ -271,7 +285,7 @@ $('#sheet').addEventListener('submit',e=>{
   save();close(true);render();
   if(thenTx&&ill)openForm('tx',null,ill);
   if(thenCab){const ex=D.cabinet.find(m=>norm(m.name)==norm(o.med));
-    if(ex)openForm('cab',ex);else openForm('cab',null,null,{name:o.med,substance:o.substance})}
+    if(ex)openForm('cab',ex);else openForm('cab',null,null,{name:o.med,substance:o.substance,kind:o.kind})}
 });
 $('#ov').addEventListener('click',e=>{if(e.target.id=='ov')close()});
 
@@ -309,7 +323,7 @@ function renderHome(){
 }
 function illCard(x){
   const d=x.end?days(x.start,x.end)+1:null;
-  const tx=(x.treatments||[]).map((t,j)=>`<div><div class="row"><span><b>${esc(t.med)}</b>${t.substance?' <span class="meta">('+esc(t.substance)+')</span>':''}</span><button class="lnk" data-tx="${x.id}" data-j="${j}">✎</button></div><div class="meta">${[t.kind,t.dose,t.days&&t.days+' zile',t.effect].filter(Boolean).map(esc).join(' · ')}</div>${thumbs(t.photos)}</div>`).join('');
+  const tx=(x.treatments||[]).map((t,j)=>`<div><div class="row"><span><b>${esc(t.med)}</b>${t.substance?' <span class="meta">('+esc(t.substance)+')</span>':''}<br>${kchip(t.kind)}</span><button class="lnk" data-tx="${x.id}" data-j="${j}">✎</button></div><div class="meta">${[t.dose,t.days&&t.days+' zile',t.effect].filter(Boolean).map(esc).join(' · ')}</div>${thumbs(t.photos)}</div>`).join('');
   return`<div class="card"><div class="row"><div><h3>${esc(x.title)}</h3><div class="meta">${fd(x.start)}${x.end?' – '+fd(x.end)+' ('+d+' zile)':' · în curs'}${D.child.dob?' · la '+ageAt(D.child.dob,x.start):''}</div></div><button class="lnk" data-edit="ill" data-id="${x.id}">Editează</button></div>
   ${x.tmax?`<span class="tag w">febră max ${esc(num(x.tmax))}°C</span>`:''}${x.diagnosis?`<span class="tag">${esc(x.diagnosis)}</span>`:''}
   ${x.symptoms?`<p style="margin:8px 0 0">${esc(x.symptoms)}</p>`:''}
@@ -325,14 +339,14 @@ function renderIll(){
 }
 function renderMed(){
   const q=norm($('#qMed').value);const g={};
-  for(const i of D.illnesses)for(const t of i.treatments||[]){const k=norm(t.med);(g[k]=g[k]||{name:t.med,sub:t.substance,kind:t.kind,uses:[]}).uses.push({t,i});if(t.substance)g[k].sub=t.substance}
+  for(const i of D.illnesses)for(const t of i.treatments||[]){const k=norm(t.med);(g[k]=g[k]||{name:t.med,sub:t.substance,kind:t.kind,uses:[]}).uses.push({t,i});if(t.substance)g[k].sub=t.substance;if(t.kind)g[k].kind=t.kind}
   let l=Object.values(g);
   if(q)l=l.filter(x=>norm(x.name+' '+x.sub+' '+x.kind).includes(q));
   l.sort((a,b)=>(b.uses[0].t.start||b.uses[0].i.start||'').localeCompare(a.uses[0].t.start||a.uses[0].i.start||''));
   $('#medList').innerHTML=l.length?l.map(m=>{
     const bad=m.uses.some(u=>u.t.effect=='Reacție adversă');
-    return`<div class="card"><h3>${esc(m.name)}</h3><div class="meta">${[m.sub,m.kind].filter(Boolean).map(esc).join(' · ')}</div>
-    <span class="tag">${m.uses.length} ${m.uses.length==1?'dată':'ori'}</span>${bad?'<span class="tag b">reacție adversă</span>':''}
+    return`<div class="card"><h3>${esc(m.name)}</h3><div class="meta">${esc(m.sub||'')}</div>
+    ${kchip(m.kind)}<span class="tag">${m.uses.length} ${m.uses.length==1?'dată':'ori'}</span>${bad?'<span class="tag b">reacție adversă</span>':''}
     <div class="tx">${m.uses.map(u=>`<div><b>${fd(u.t.start||u.i.start)}</b> — ${esc(u.i.title)}<div class="meta">${[u.t.dose,u.t.days&&u.t.days+' zile',u.t.effect,u.t.prescribed&&'prescris de '+u.t.prescribed].filter(Boolean).map(esc).join(' · ')}</div></div>`).join('')}</div></div>`}).join(''):`<div class="empty">${q?'Nimic găsit.':'Medicamentele apar aici când adaugi tratamente la o boală.'}</div>`;
 }
 function renderVac(){
@@ -343,7 +357,7 @@ function renderCab(){
   const t=today();
   const l=[...D.cabinet].sort((a,b)=>(a.exp||'9999').localeCompare(b.exp||'9999'));
   $('#cabList').innerHTML=l.length?l.map(x=>{const d=x.exp?days(t,x.exp):null;const st=d===null?'':d<0?'<span class="tag b">expirat</span>':d<=30?`<span class="tag w">expiră în ${d} zile</span>`:`<span class="tag">valabil până ${fd(x.exp)}</span>`;
-    return`<div class="card"><div class="row"><div><h3>${esc(x.name)}</h3><div class="meta">${[x.substance,x.form,x.qty,x.place].filter(Boolean).map(esc).join(' · ')}</div></div><button class="lnk" data-edit="cab" data-id="${x.id}">Editează</button></div>${st}${x.opened?`<span class="tag">deschis ${fd(x.opened)}</span>`:''}${x.notes?`<p class="meta" style="margin:6px 0 0">${esc(x.notes)}</p>`:''}${thumbs(x.photos)}</div>`}).join(''):'<div class="empty">Dulăpiorul e gol. Adaugă ce ai în casă.</div>';
+    return`<div class="card"><div class="row"><div><h3>${esc(x.name)}</h3><div class="meta">${[x.substance,x.form,x.qty,x.place].filter(Boolean).map(esc).join(' · ')}</div></div><button class="lnk" data-edit="cab" data-id="${x.id}">Editează</button></div>${kchip(x.kind)}${st}${x.opened?`<span class="tag">deschis ${fd(x.opened)}</span>`:''}${x.notes?`<p class="meta" style="margin:6px 0 0">${esc(x.notes)}</p>`:''}${thumbs(x.photos)}</div>`}).join(''):'<div class="empty">Dulăpiorul e gol. Adaugă ce ai în casă.</div>';
 }
 const MON=['ian','feb','mar','apr','mai','iun','iul','aug','sep','oct','nov','dec'];
 function evRow(e,past){const d=pd(e.date);const left=days(today(),e.date);
